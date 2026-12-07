@@ -26,7 +26,7 @@ export function evaluateFormula(source: string, lookup: (title: string) => numbe
   }
 
   function parseComparison(): Value {
-    let left = parseAdd();
+    const left = parseAdd();
     const op = peek();
     if ([">", "<", ">=", "<=", "=", "==", "!=", "<>"].includes(op)) {
       take();
