@@ -1,8 +1,10 @@
 # Current Handoff
 
-Last Updated: `2026-10-25`
+Last Updated: `2026-12-07`
 
 ## Current Status
+
+Free GitHub guards are proposed on an unmerged branch: CI (`lint`, `typecheck`, `test:fixes`, `test:pm-board`, `build`) on pull requests and pushes to `main`/`master`, CodeQL for JavaScript/TypeScript, and weekly Dependabot for npm and GitHub Actions. Repository settings, secrets, branch protection, and Pages were not changed. Dependabot alerts and security updates stay off until the owner enables them.
 
 Sidebar item **Project board** opens the board in its own window (`project-tracker-board`) and leaves this tab in place. The old Project Management portfolio page is no longer in the sidebar; `#/project-management` returns to the dashboard. That window shows the workspace rail and the board, and it uses this tab's sign-in. The page heading follows the selected project name. The board is Workspace, then Project, then groups and tasks. It does not list CNF or support projects. Standard groups are Planned, On-going, and Done. Status stays separate: Not Started, Working on it, Done, and Stuck. A private project is visible only to invited project members. Apply migration `20261007213000_pm_workspaces` before the board can save, and `20261008193000_pm_board_dependencies` for Depends on, updates, and files. Both were applied to the Project Tracker database.
 
