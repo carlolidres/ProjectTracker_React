@@ -1,0 +1,26 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "project-tracker-mcp-dev",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-08",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    }
+  },
+  "vars": {
+    "ISSUER": "https://project-tracker-mcp-dev.carlolidres.workers.dev",
+    "MCP_RESOURCE": "https://project-tracker-mcp-dev.carlolidres.workers.dev/mcp"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "OAUTH_KV",
+      "id": "adbc93740eae49c4ba61c33ea5d29374"
+    }
+  ]
+}

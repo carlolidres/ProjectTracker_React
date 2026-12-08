@@ -11,6 +11,7 @@ export default tseslint.config(
       "sampleApp/**",
       "sampleUI/**",
       "reference/**",
+      "mcp-server/**",
     ],
   },
   js.configs.recommended,
