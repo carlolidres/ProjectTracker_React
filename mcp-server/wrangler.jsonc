@@ -14,13 +14,13 @@
     }
   },
   "vars": {
-    "ISSUER": "https://project-tracker-mcp-dev.YOUR_SUBDOMAIN.workers.dev",
-    "MCP_RESOURCE": "https://project-tracker-mcp-dev.YOUR_SUBDOMAIN.workers.dev/mcp"
+    "ISSUER": "https://project-tracker-mcp-dev.carlolidres.workers.dev",
+    "MCP_RESOURCE": "https://project-tracker-mcp-dev.carlolidres.workers.dev/mcp"
   },
   "kv_namespaces": [
     {
       "binding": "OAUTH_KV",
-      "id": "00000000000000000000000000000000"
+      "id": "adbc93740eae49c4ba61c33ea5d29374"
     }
   ]
 }
