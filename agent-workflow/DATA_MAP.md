@@ -1,6 +1,6 @@
 # Data Map
 
-Last Updated: `2026-08-31`
+Last Updated: `2026-12-08`
 
 ## Purpose
 
@@ -63,6 +63,7 @@ A schema task is incomplete while code, types, migration records, and verificati
 | AI Assistant conversations | `ai_conversations` / `ai_messages` | Per-user chat history for the AI Assistant page | RLS owner-only (`user_id = auth.uid()` + `is_active_user()`). |
 | CNF change card summary | Edge Function `summarize-change` | Shortens CNF `change_description` text for Project Management cards | Display-only; source of truth stays `cnf_entries_json` / CNF Tracker. Secret `OPENAI_API_KEY` (never `VITE_`). Local first-sentence fallback if the secret is missing. |
 | AI Assistant chat | Edge Function `ai-assistant-chat` | Grounded answers from authorized `cnf_projects` / `support_activities` / PM tasks / comments | JWT required. Planner runs controlled tools before OpenAI. Same `OPENAI_API_KEY` secret. Citations are verified internal paths only. No document/RAG index yet. |
+| Read-only MCP | `mcp-server/` (Cloudflare Worker, not a Supabase migration) | External read API for ChatGPT, n8n, and Grok Bot | No new tables, policies, or grants. Each caller signs in with Supabase Auth. Queries send that user's JWT plus the anon key. `is_active_user()` and the other existing policies still decide visibility. |
 | Registry item | `registry` | Dropdown and lookup values | Admin-managed; also used by creatable selects (`activity_type`, `project_owner`, `client_name`, `uom`, `business_unit`, `department`, …). Soft-remove via Inactive status; historical project values unchanged. |
 | Notification | `notifications` / `pt_notifications` | System reminders and alerts | FG Month and project status driven. |
 | Audit log | `audit_logs` | Immutable critical activity history | Must remain readable and protected. |

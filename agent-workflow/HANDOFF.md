@@ -1,8 +1,10 @@
 # Current Handoff
 
-Last Updated: `2026-12-07`
+Last Updated: `2026-12-08`
 
 ## Current Status
+
+A read-only remote MCP server for Project Tracker DEV is in `mcp-server/` on an unmerged branch. It is a Cloudflare Worker (Streamable HTTP, OAuth 2.1) and is not deployed. Callers sign in as a real app user; reads use that user's Supabase JWT and the existing RLS. No schema, policy, role, or app behavior change. The owner still has to create the free-plan KV namespace, set the Worker secrets, and deploy.
 
 Free GitHub guards are proposed on an unmerged branch: CI (`lint`, `typecheck`, `test:fixes`, `test:pm-board`, `build`) on pull requests and pushes to `main`/`master`, CodeQL for JavaScript/TypeScript, and weekly Dependabot for npm and GitHub Actions. Repository settings, secrets, branch protection, and Pages were not changed. Dependabot alerts and security updates stay off until the owner enables them.
 
@@ -10,6 +12,7 @@ Sidebar item **Project board** opens the board in its own window (`project-track
 
 ## Recently Completed
 
+- Read-only MCP server in `mcp-server/` for ChatGPT, n8n, and Grok Bot. Tools: `whoami`, `list_projects`, `get_project`, `list_tasks`, `search`. Not deployed.
 - Sidebar **Project board** opens a separate browser window and no longer covers the current page with a popup.
 - Signed-in board users can read and save `pm_board_labels`, `pm_board_columns`, and `pm_board_cell_values`. Apply `20261024153000_pm_board_table_grants`. Row policies still limit each project.
 - Board popovers stay a fixed content size in the new window. The date range fields share the panel, calendar days stay square, and the label editor is two equal columns with names that fit. The rail collapse arrow is centered in its circle. Timeline pills stay compact when the table grows.
@@ -63,6 +66,8 @@ Sidebar item **Project board** opens the board in its own window (`project-track
 
 | Check | Status | Result |
 |---|---|---|
+| App `npm run lint`, `typecheck`, `build`, `test:fixes`, `test:pm-board` | PASSED | App behavior unchanged |
+| MCP `npm run lint`, `typecheck`, `test`, `build` (`wrangler deploy --dry-run`) | PASSED | 14 tests passed. Dry-run bundle only; not deployed |
 | `npx tsc --noEmit -p tsconfig.app.json` | PASSED | clean after Project board opens in its own window |
 | `npm run test:pm-board` | PASSED | priority follows launch impact and the quality gate |
 | `npm run test:pm-board` | PASSED | launch impact is the project target date, not a task flag |
@@ -71,6 +76,8 @@ Sidebar item **Project board** opens the board in its own window (`project-track
 | Browser smoke | NOT RUN | signed-in board, assignee login, theme, and Gantt still need a browser pass |
 
 ## Next Action
+
+The read-only MCP server is not deployed. From `mcp-server/`, create the free-plan KV namespace, set the Worker secrets, and deploy. Steps are in `mcp-server/README.md`.
 
 Open Project Management while signed in. Confirm Main Workspace, the Getting started project, and that a task edit shows on Main Table, Kanban, Gantt, and Calendar after refresh.
 

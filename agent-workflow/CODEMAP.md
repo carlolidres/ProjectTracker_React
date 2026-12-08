@@ -1,6 +1,6 @@
 # Code Map
 
-Last Updated: `2026-08-31`
+Last Updated: `2026-12-08`
 
 ## Purpose
 
@@ -37,6 +37,7 @@ Database schema and migration details belong in `DATA_MAP.md` and `supabase/migr
 | AI Assistant planner | `supabase/functions/ai-assistant-chat/plan.ts` | Intent, record-id extraction, controlled tool selection, Answer/Basis/Limitations format. |
 | AI Assistant Edge Function | `supabase/functions/ai-assistant-chat/` | JWT + multi-tool RLS retrieval, conversation context, OpenAI JSON, verified citations, audit. |
 | AI Assistant service | `src/services/aiAssistantService.ts` | Conversation CRUD plus `ai-assistant-chat` Edge Function invoke. |
+| Read-only MCP | `mcp-server/` | Separate Cloudflare Worker. Remote MCP over Streamable HTTP. Callers sign in as themselves; reads use that user's Supabase JWT and existing RLS. No app schema or policy changes. |
 | Dashboard action strip | `src/features/dashboard/components/DashboardActionStrip.tsx` | Role/menu-gated Do next (New task, My work, creates). |
 | Worklist modal | `src/features/dashboard/components/WorklistModal.tsx` | My work popup (Process / Support / My tasks tabs, KPI filter, Open as spreadsheet). |
 | Dashboard PM hub | `src/lib/dashboardPmHub.ts` | KPI-to-My-work filters, default tab, slim-form helpers, source picker options. |
