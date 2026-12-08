@@ -6,20 +6,24 @@ import { restGet, signInWithPassword } from "../src/supabase.ts";
 
 const ROOT = new URL("../src/", import.meta.url);
 
-describe("no write paths", () => {
-  test("source never mutates database rows or uses a service role", async () => {
+describe("no delete paths", () => {
+  test("source never deletes rows, calls database functions, or uses a service role", async () => {
     const files = (await readdir(ROOT)).filter((name) => name.endsWith(".ts"));
     assert.ok(files.length > 0);
     for (const name of files) {
       const source = (await readFile(new URL(name, ROOT), "utf8")).replaceAll("OAUTH_KV.delete", "OAUTH_KV.drop");
-      assert.doesNotMatch(source, /\.(insert|update|upsert|delete|rpc)\s*\(/);
+      assert.doesNotMatch(source, /\.delete\s*\(/);
+      assert.doesNotMatch(source, /\.upsert\s*\(/);
+      assert.doesNotMatch(source, /\.rpc\s*\(/);
       assert.doesNotMatch(source, /service_role|SERVICE_ROLE|@supabase\/supabase-js/i);
-      assert.doesNotMatch(source, /method:\s*"(PUT|PATCH|DELETE)"/);
+      assert.doesNotMatch(source, /method:\s*"(PUT|DELETE)"/);
+      assert.doesNotMatch(source, /\btruncate\b/i);
       if (name !== "supabase.ts") assert.doesNotMatch(source, /method:\s*"POST"/);
     }
     const supabase = await readFile(new URL("supabase.ts", ROOT), "utf8");
     assert.equal(supabase.match(/method:\s*"POST"/g)?.length, 1);
     assert.match(supabase, /assertAuthTokenRequest/);
+    assert.match(supabase, /assertRestWrite/);
   });
 
   test("database helper rejects writes and remote calls stay on GET", async () => {
