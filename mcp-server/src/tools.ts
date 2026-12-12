@@ -1,8 +1,19 @@
 import { z } from "zod";
-import { READ_SCOPE } from "./access";
+import { READ_SCOPE, WRITE_SCOPE } from "./access";
 import { logToolCall, type ToolLog } from "./log";
-import type { ReadDb } from "./supabase";
+import type { UserDb } from "./supabase";
 import { asRecord, eqFilter, orFilter, presentRow, quotedIlike, searchToken, summarizeArgs } from "./text";
+import {
+  addTask,
+  addTaskInput,
+  guardAddTask,
+  guardProjectLine,
+  guardUpdateTask,
+  updateProjectLine,
+  updateProjectLineInput,
+  updateTask,
+  updateTaskInput,
+} from "./writes";
 
 const READ_ONLY = {
   readOnlyHint: true,
@@ -10,6 +21,27 @@ const READ_ONLY = {
   idempotentHint: true,
   openWorldHint: true,
 } as const;
+
+const WRITE_ONCE = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: true,
+} as const;
+
+const WRITE_AGAIN = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: true,
+} as const;
+
+interface ToolAnnotations {
+  readOnlyHint: boolean;
+  destructiveHint: boolean;
+  idempotentHint: boolean;
+  openWorldHint: boolean;
+}
 
 const pageLimit = z.number().int().min(1).max(50).default(20);
 const pageOffset = z.number().int().min(0).max(200).default(0);
@@ -59,8 +91,10 @@ export interface ToolDef {
   title: string;
   description: string;
   input: z.ZodType;
-  annotations: typeof READ_ONLY;
-  run(args: unknown, db: ReadDb): Promise<unknown>;
+  annotations: ToolAnnotations;
+  requiresWrite: boolean;
+  guard?(raw: unknown): string | null;
+  run(args: unknown, db: UserDb, actor: { userId: string; email: string }): Promise<unknown>;
 }
 
 export const TOOLS: ToolDef[] = [
@@ -191,19 +225,65 @@ export const TOOLS: ToolDef[] = [
       };
     },
   }),
+  {
+    name: "update_project_line",
+    title: "Update project line",
+    description: "Update ordinary text on one CNF project line (record_id). Editable: client_name, product_name, fg_code, order_quantity, uom, prod_ver, business_unit, remarks, change_description. Product names are stored in capitals. Cannot delete, and cannot set status, dates, identifiers, approval, signature, permission, or audit fields. Access follows the signed-in user's row-level security.",
+    input: updateProjectLineInput,
+    annotations: WRITE_AGAIN,
+    requiresWrite: true,
+    guard: guardProjectLine,
+    async run(args, db, actor) {
+      return updateProjectLine(db, actor, updateProjectLineInput.parse(args));
+    },
+  },
+  {
+    name: "add_task",
+    title: "Add board task",
+    description: "Add one Project board task in a group that is not a closed or approval step. Status is always Not Started. Optional priority is Low, Medium, or High. Cannot assign an owner, set dates, nest a subtask, or delete. Access follows the signed-in user's row-level security.",
+    input: addTaskInput,
+    annotations: WRITE_ONCE,
+    requiresWrite: true,
+    guard: guardAddTask,
+    async run(args, db, actor) {
+      return addTask(db, actor, addTaskInput.parse(args));
+    },
+  },
+  {
+    name: "update_task",
+    title: "Update board task",
+    description: "Update the title, description, or priority of a board task that is Not Started, Working on it, or Stuck. Cannot change status, group, owner, dates, permissions, or delete. Access follows the signed-in user's row-level security.",
+    input: updateTaskInput,
+    annotations: WRITE_AGAIN,
+    requiresWrite: true,
+    guard: guardUpdateTask,
+    async run(args, db, actor) {
+      return updateTask(db, actor, updateTaskInput.parse(args));
+    },
+  },
 ];
 
 export async function executeTool(
   name: string,
   raw: unknown,
-  db: ReadDb,
+  db: UserDb,
   actor: { userId: string; email: string },
   log: (entry: ToolLog) => void = logToolCall,
+  scopes: readonly string[] = [],
 ): Promise<ToolTextResult> {
   const found = TOOLS.find((item) => item.name === name);
   if (!found) {
     log({ ...actor, tool: name, args: summarizeArgs(raw), ok: false });
     return errorResult("Unknown tool.");
+  }
+  if (found.requiresWrite && !scopes.includes(WRITE_SCOPE)) {
+    log({ ...actor, tool: name, args: summarizeArgs(raw), ok: false });
+    return errorResult("This connection can read only. Reconnect the connector to allow ordinary edits.");
+  }
+  const blocked = found.guard?.(raw ?? {});
+  if (blocked) {
+    log({ ...actor, tool: name, args: summarizeArgs(raw), ok: false });
+    return errorResult(blocked);
   }
   const parsed = found.input.safeParse(raw ?? {});
   if (!parsed.success) {
@@ -211,7 +291,7 @@ export async function executeTool(
     return errorResult(parsed.error.issues.map((issue) => issue.message).join("; "));
   }
   try {
-    const data = await found.run(parsed.data, db);
+    const data = await found.run(parsed.data, db, actor);
     log({ ...actor, tool: name, args: summarizeArgs(parsed.data), ok: true });
     return { content: [{ type: "text", text: JSON.stringify(data) }] };
   } catch (error) {
@@ -220,8 +300,8 @@ export async function executeTool(
   }
 }
 
-function tool(def: Omit<ToolDef, "annotations">): ToolDef {
-  return { ...def, annotations: READ_ONLY };
+function tool(def: Omit<ToolDef, "annotations" | "requiresWrite" | "guard">): ToolDef {
+  return { ...def, annotations: READ_ONLY, requiresWrite: false };
 }
 
 function page(rows: Record<string, unknown>[], limit: number, offset: number) {

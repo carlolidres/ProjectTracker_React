@@ -1,7 +1,7 @@
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
-import { READ_SCOPE } from "./access";
+import { READ_SCOPE, WRITE_SCOPE } from "./access";
 import { handleAuthorize } from "./authorize";
 import { assertPublicUrls, type Env, type PublicUrls } from "./env";
 import { homePage, htmlResponse } from "./pages";
@@ -19,7 +19,7 @@ type AuthedContext = ExecutionContext & {
   auth?: { scope?: string[] };
 };
 
-function createServer(env: Env, props: GrantProps): McpServer {
+function createServer(env: Env, props: GrantProps, scopes: readonly string[]): McpServer {
   const server = new McpServer({ name: "project-tracker", version: "1.0.0" });
   const db = createReadDb(env, props.supabaseAccessToken);
   const actor = { userId: props.userId, email: props.email };
@@ -30,7 +30,7 @@ function createServer(env: Env, props: GrantProps): McpServer {
       inputSchema: item.input,
       annotations: item.annotations,
     }, async (args) => {
-      const result = await executeTool(item.name, args, db, actor);
+      const result = await executeTool(item.name, args, db, actor, undefined, scopes);
       return { content: result.content, isError: result.isError === true };
     });
   }
@@ -40,8 +40,9 @@ function createServer(env: Env, props: GrantProps): McpServer {
 const apiHandler = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const authed = ctx as AuthedContext;
-    if (!authed.auth?.scope?.includes(READ_SCOPE)) {
-      return new Response("This connector is read-only.", { status: 403, headers: { "cache-control": "no-store" } });
+    const scopes = authed.auth?.scope ?? [];
+    if (!scopes.includes(READ_SCOPE)) {
+      return new Response("Not authorized.", { status: 403, headers: { "cache-control": "no-store" } });
     }
     const handed = authed.props;
     if (!handed?.supabaseAccessToken || !handed.supabaseRefreshToken || !handed.userId) {
@@ -51,7 +52,7 @@ const apiHandler = {
     const visible = handed as HandlerProps;
     delete visible.supabaseAccessToken;
     delete visible.supabaseRefreshToken;
-    const handler = createMcpHandler(() => createServer(env, session), { route: "/mcp" });
+    const handler = createMcpHandler(() => createServer(env, session, scopes), { route: "/mcp" });
     return handler(request, env, ctx);
   },
 };
@@ -74,12 +75,12 @@ export function createProvider(urls: PublicUrls): OAuthProvider<Env> {
     authorizeEndpoint: "/authorize",
     tokenEndpoint: "/oauth/token",
     clientRegistrationEndpoint: "/oauth/register",
-    scopesSupported: [READ_SCOPE],
+    scopesSupported: [READ_SCOPE, WRITE_SCOPE],
     requiredScopes: [READ_SCOPE],
     resourceMetadata: {
       resource: urls.resource,
       authorization_servers: [urls.issuer],
-      resource_name: "Project Tracker (read-only)",
+      resource_name: "Project Tracker",
       bearer_methods_supported: ["header"],
     },
     clientIdMetadataDocumentEnabled: true,

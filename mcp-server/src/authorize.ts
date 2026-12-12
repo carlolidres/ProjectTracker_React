@@ -1,5 +1,5 @@
 import { AuthorizationError, CimdFetchError } from "@cloudflare/workers-oauth-provider";
-import { accountBlockReason, READ_SCOPE } from "./access";
+import { accountBlockReason, READ_SCOPE, WRITE_SCOPE } from "./access";
 import type { Env } from "./env";
 import { consentPage, htmlResponse, loginPage } from "./pages";
 import { grantPropsFrom, loginKey, openJson, sealJson, type GrantProps } from "./session";
@@ -60,7 +60,7 @@ async function finishConsent(request: Request, env: Env, handle: string, decisio
   await env.OAUTH_KV.delete(loginKey(handle));
   if (!sealed) return htmlResponse(400, pageMessage("Sign-in expired", "Start the connection again."));
   const props = await openJson<GrantProps>(env.TOKEN_ENCRYPTION_KEY, sealed);
-  const approved = await oauth.approveConsent(request, handle, { scope: [READ_SCOPE] });
+  const approved = await oauth.approveConsent(request, handle, { scope: [READ_SCOPE, WRITE_SCOPE] });
   const { redirectTo } = await oauth.completeAuthorization({
     request: approved.request,
     userId: props.userId,

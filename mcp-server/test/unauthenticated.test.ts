@@ -44,7 +44,9 @@ test("unauthenticated MCP calls are rejected", async () => {
 
   const home = await provider.fetch(new Request(`${urls.issuer}/`), env as never, ctx as never);
   assert.equal(home.status, 200);
-  assert.match(await home.text(), /Read-only/);
+  const page = await home.text();
+  assert.match(page, /Project Tracker user/);
+  assert.doesNotMatch(page, /Read-only/);
 });
 
 class MemoryKv {

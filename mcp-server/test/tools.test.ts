@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { accountBlockReason } from "../src/access.ts";
 import { accessTokenTtlSeconds, openJson, sealJson } from "../src/session.ts";
-import type { ReadDb, SelectSpec } from "../src/supabase.ts";
+import type { SelectSpec, UserDb } from "../src/supabase.ts";
 import { escapeHtml, summarizeArgs } from "../src/text.ts";
 import { executeTool, TOOLS } from "../src/tools.ts";
 
@@ -10,11 +10,14 @@ const USER = "11111111-1111-4111-8111-111111111111";
 const ACTOR = { userId: USER, email: "ada@example.com" };
 
 describe("tools", () => {
-  test("exposes only the read-only set", () => {
-    assert.deepEqual(TOOLS.map((tool) => tool.name), ["whoami", "list_projects", "get_project", "list_tasks", "search"]);
-    for (const tool of TOOLS) {
-      assert.equal(tool.annotations.readOnlyHint, true);
-      assert.equal(tool.annotations.destructiveHint, false);
+  test("keeps the read-only tools", () => {
+    const names = TOOLS.map((tool) => tool.name);
+    for (const name of ["whoami", "list_projects", "get_project", "list_tasks", "search"]) {
+      assert.ok(names.includes(name));
+      const tool = TOOLS.find((item) => item.name === name);
+      assert.equal(tool?.annotations.readOnlyHint, true);
+      assert.equal(tool?.annotations.destructiveHint, false);
+      assert.equal(tool?.requiresWrite, false);
     }
   });
 
@@ -130,7 +133,7 @@ function text(result: { content: Array<{ text: string }> }): string {
   return result.content.map((part) => part.text).join("");
 }
 
-function fake(rows: Record<string, unknown>[]): { db: ReadDb; calls: SelectSpec[] } {
+function fake(rows: Record<string, unknown>[]): { db: UserDb; calls: SelectSpec[] } {
   const calls: SelectSpec[] = [];
   return {
     calls,
@@ -141,6 +144,12 @@ function fake(rows: Record<string, unknown>[]): { db: ReadDb; calls: SelectSpec[
       },
       async currentUser() {
         return { id: USER, email: "ada@example.com" };
+      },
+      async patch() {
+        throw new Error("unexpected write");
+      },
+      async insert() {
+        throw new Error("unexpected write");
       },
     },
   };

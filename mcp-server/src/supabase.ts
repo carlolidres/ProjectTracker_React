@@ -1,4 +1,14 @@
-import { assertAllowedTable, assertAuthTokenRequest, assertAuthUserRead, assertRestRead, type AllowedTable } from "./access";
+import {
+  assertAllowedTable,
+  assertAuthTokenRequest,
+  assertAuthUserRead,
+  assertPatchTarget,
+  assertRestRead,
+  assertRestWrite,
+  assertReturnColumns,
+  assertWriteColumns,
+  type AllowedTable,
+} from "./access";
 
 const AUTH_TOKEN_PATH = "/auth/v1/token";
 
@@ -32,6 +42,24 @@ export interface SelectSpec {
 export interface ReadDb {
   select(spec: SelectSpec): Promise<Record<string, unknown>[]>;
   currentUser(): Promise<AuthUser>;
+}
+
+export interface PatchSpec {
+  table: "cnf_projects" | "pm_board_tasks";
+  filters: Record<string, string>;
+  values: Record<string, string>;
+  select: string;
+}
+
+export interface InsertSpec {
+  table: "pm_board_tasks" | "audit_logs";
+  values: Record<string, string>;
+  select?: string;
+}
+
+export interface UserDb extends ReadDb {
+  patch(spec: PatchSpec): Promise<Record<string, unknown>[]>;
+  insert(spec: InsertSpec): Promise<Record<string, unknown>[]>;
 }
 
 export class SignInError extends Error {
@@ -126,7 +154,7 @@ export async function restGet(
   return body.filter((row): row is Record<string, unknown> => !!row && typeof row === "object" && !Array.isArray(row));
 }
 
-export function createReadDb(config: SupabaseConfig, accessToken: string): ReadDb {
+export function createReadDb(config: SupabaseConfig, accessToken: string): UserDb {
   return {
     select(spec) {
       return restGet(config, accessToken, spec.table, {
@@ -140,7 +168,67 @@ export function createReadDb(config: SupabaseConfig, accessToken: string): ReadD
     currentUser() {
       return fetchAuthUser(config, accessToken);
     },
+    patch(spec) {
+      assertPatchTarget(spec.table, spec.filters);
+      return restWrite(config, accessToken, "PATCH", spec.table, {
+        ...spec.filters,
+        select: spec.select,
+      }, spec.values, true);
+    },
+    insert(spec) {
+      return restWrite(
+        config,
+        accessToken,
+        "POST",
+        spec.table,
+        spec.select ? { select: spec.select } : {},
+        spec.values,
+        Boolean(spec.select),
+      );
+    },
   };
+}
+
+type WriteMethod = "POST" | "PATCH";
+
+export async function restWrite(
+  config: SupabaseConfig,
+  accessToken: string,
+  method: WriteMethod,
+  table: string,
+  query: Record<string, string>,
+  body: Record<string, string>,
+  representation: boolean,
+): Promise<Record<string, unknown>[]> {
+  const path = `/rest/v1/${table}`;
+  assertRestWrite(method, path);
+  assertWriteColumns(table, body, method === "POST" ? "insert" : "patch");
+  if (query.select) assertReturnColumns(table, query.select);
+  const url = new URL(path, supabaseOrigin(config));
+  for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
+  const headers = authHeaders(config, accessToken);
+  headers.set("Content-Type", "application/json");
+  headers.set("Prefer", representation ? "return=representation" : "return=minimal");
+  const response = await fetch(url, {
+    method,
+    headers,
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (response.status === 401) throw new SignInError("Project Tracker session expired. Reconnect the connector.");
+  if (!response.ok) throw new Error(await readError(response, "The save failed."));
+  if (!representation) return [];
+  const text = await response.text();
+  if (!text) return [];
+  return asRows(JSON.parse(text) as unknown);
+}
+
+function asRows(body: unknown): Record<string, unknown>[] {
+  if (Array.isArray(body)) {
+    return body.filter((row): row is Record<string, unknown> => !!row && typeof row === "object" && !Array.isArray(row));
+  }
+  if (body && typeof body === "object") return [body as Record<string, unknown>];
+  throw new Error("Unexpected write response.");
 }
 
 export async function signInWithPassword(config: SupabaseConfig, email: string, password: string): Promise<PasswordSession> {
